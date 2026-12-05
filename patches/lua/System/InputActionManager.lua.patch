@@ -1,0 +1,61 @@
+--- a/System/InputActionManager.lua
++++ b/System/InputActionManager.lua
+@@ -384,6 +384,14 @@
+ 
+ 		WindowManager.getInstance():changeInputDevice( inputDevice )
+ 
++		-- [FF7FS local preservation] PC keyboard in battle: the emulator mouse is a touch, and touch mode
++		-- makes the HUD focusable, so a click left a button with keyboard focus; the arrow keys then moved
++		-- that focus (Slate navigation) instead of the camera, and a key released there stayed held in game
++		if inputDevice == EStInputDeviceType.MouseAndKeyboard then
++
++			self:ff7fsFocusGameViewportInBattle()
++		end
++
+ 		if inputDevice == EStInputDeviceType.GamePad then
+ 
+ 			FirebaseUtility.sendUseGamePadEvent()
+@@ -406,9 +414,43 @@
+ 	end
+ 
+ 	---------------------------------------------------
++	-- ff7fsFocusGameViewportInBattle
++	-- [FF7FS local preservation] only in battle: in the lobby the keyboard also types in chat text boxes
++	---------------------------------------------------
++	function MyClass:ff7fsFocusGameViewportInBattle()
++
++		local ok, err = pcall( function()
++
++			if ff7fsIsBattleScene() then
++
++				import( "WidgetBlueprintLibrary" ).SetFocusToGameViewport()
++				-- the mouse bridge injects touches, so the device flips constantly: remap once per controller
++				local playerController = UEDataStore.getPlayerController()
++				if self._ff7fsArrowCameraController ~= tostring( playerController ) then
++
++					self._ff7fsArrowCameraController = tostring( playerController )
++					KeyConfig.ff7fsBindArrowCamera( playerController, "keyboard in battle" )
++				end
++			end
++		end )
++		if not ok then
++
++			ff7fsLog( "keyboard focus to game viewport failed: " .. tostring( err ) )
++		end
++	end
++
++	---------------------------------------------------
+ 	-- setMouseMode
+ 	---------------------------------------------------
+ 	function MyClass:setMouseMode( isUseMouse )
++
++		-- [FF7FS local preservation] PC "mouse mode" (cursor + UI input) in battle made the game read the
++		-- next frame as touch and switch back, several times a second while keys were held, and every
++		-- switch dropped the held keys (jerky camera). The emulator mouse is a touch anyway.
++		if isUseMouse and ff7fsIsBattleScene() then
++
++			isUseMouse = false
++		end
+ 
+ 		if self._actionManager ~= nil then
+ 

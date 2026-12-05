@@ -1,0 +1,74 @@
+# =============================================================================
+# FF7FS PC preservation — .gitignore
+# Never commit game archives, extracted assets, keys or downloaded runtimes.
+# =============================================================================
+
+# User-supplied copyrighted game dumps (only game/README.md is tracked)
+game/*
+!game/README.md
+
+# Auto-provisioned portable third-party runtimes (Python, JDK, Android SDK/AVD)
+runtime/
+
+# Locally generated build artifacts (APKs, Paks, catalog, certs, keystore, .exe)
+build/
+
+# Persistent user saves, multiplayer SQLite DB, logs, and telemetry
+userdata/
+
+# Optional downloaded AI weights (e.g., Laya neural model)
+models/
+*.gguf
+*.safetensors
+*.onnx
+*.bin
+*.pt
+
+# Hard safety nets against accidental commits of game assets or secrets
+*.xapk
+*.apk
+*.pak
+*.obb
+*.uasset
+*.uexp
+*.ubulk
+*.so
+*.jks
+*.keystore
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.img
+*.qcow2
+*.iso
+*.vhd
+*.vhdx
+keys.txt
+*secret*
+
+# Build/compiled executables (built locally into build/ or root via bootstrap)
+Play FF7FS.exe
+FF7FSMouse.exe
+
+# Python / OS / IDE noise
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+.vscode/
+.idea/

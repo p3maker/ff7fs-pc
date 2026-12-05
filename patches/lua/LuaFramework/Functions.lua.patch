@@ -1,0 +1,118 @@
+--- a/LuaFramework/Functions.lua
++++ b/LuaFramework/Functions.lua
+@@ -297,9 +297,114 @@
+ 	return false
+ end
+ 
++-- [FF7FS local preservation] Lua error reporter.
++-- slua sends callback errors to a C++ Log::Error that is stripped from Shipping builds,
++-- so errors raised inside handler() callbacks are appended to files/ff7fs_lua.log on the device
++-- (pulled by tools/pull_lua_log.ps1).
++local FF7FS_LUA_LOG = "/data/data/com.square_enix.android_googleplay.ff7fsww/files/ff7fs_lua.log"
++local ff7fsReportedErrors = {}
++
++function ff7fsLog( message )
++
++	pcall( function()
++		local file = io.open( FF7FS_LUA_LOG, "a" )
++		if file then
++			file:write( os.date( "%H:%M:%S " ), tostring( message ), "\n" )
++			file:close()
++		end
++	end )
++end
++
++-- [FF7FS local preservation] true while a match (BattleScene) is the current scene
++function ff7fsIsBattleScene()
++
++	local ok, result = pcall( function()
++		local scene = SceneManager.getInstance()._currentScene
++		return scene ~= nil and scene.__cname == "BattleScene"
++	end )
++	return ok and result
++end
++
++function ff7fsReportLuaError( message )
++
++	local key = tostring( message )
++	local count = ( ff7fsReportedErrors[ key ] or 0 ) + 1
++	ff7fsReportedErrors[ key ] = count
++	if count > 3 then
++		return
++	end
++	ff7fsLog( "LUA ERROR (" .. count .. "): " .. key )
++end
++
++local function ff7fsTraceback( err )
++
++	ff7fsReportLuaError( debug.traceback( tostring( err ), 2 ) )
++	return err
++end
++
++ff7fsLog( "[FF7FS] Lua mod loaded" )
++
++-- [FF7FS local preservation] MediaPlayerWidget_WBP.background and blackBackground are ExImage
++-- widgets without a Brush texture (only ColorAndOpacity is set), which render invisible in this
++-- build (same issue as CharacterCreateIconListWidget color swatches). Assign the engine's built-in
++-- opaque WhiteSquareTexture so Square Enix's original fullscreen black pillarbox backdrop draws.
++function ff7fsFixMediaPlayerBackdrop( mediaPlayer )
++	if mediaPlayer == nil then
++		return
++	end
++	local ok, err = pcall( function()
++		local widget = nil
++		if mediaPlayer.GetMediaPlayerWidget ~= nil then
++			widget = mediaPlayer:GetMediaPlayerWidget()
++		end
++		if widget == nil then
++			widget = mediaPlayer.MediaPlayerWidget
++		end
++		local whiteTex = slua.loadObject( "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture" )
++		local bg = nil
++		local blackBg = nil
++		if widget ~= nil and whiteTex ~= nil then
++			bg = widget.background
++			if bg == nil and widget.FindWidget ~= nil then
++				bg = widget:FindWidget( "background" )
++			end
++			if bg ~= nil then
++				bg:SetBrushFromTexture( whiteTex, false )
++				bg:SetColorAndOpacity( FLinearColor( 0, 0, 0, 1 ) )
++				bg:SetRenderOpacity( 1.0 )
++				bg:SetVisibility( ESlateVisibility.Visible )
++			end
++			blackBg = widget.blackBackground
++			if blackBg == nil and widget.FindWidget ~= nil then
++				blackBg = widget:FindWidget( "blackBackground" )
++			end
++			if blackBg ~= nil then
++				blackBg:SetBrushFromTexture( whiteTex, false )
++			end
++		end
++		ff7fsLog( "[MediaPlayer] fixBackdrop widget=" .. tostring( widget )
++			.. " bg=" .. tostring( bg )
++			.. " blackBg=" .. tostring( blackBg )
++			.. " tex=" .. tostring( whiteTex ) )
++	end )
++	if not ok then
++		ff7fsLog( "[MediaPlayer] fixBackdrop error=" .. tostring( err ) )
++	end
++end
++
++-- [FF7FS local preservation] Pass xpcall's results through a vararg function instead of
++-- table.pack/unpack: handlers run every frame (tick functions), and a table per call was
++-- measurable garbage/CPU on the game thread under ARM translation.
++local function ff7fsHandlerResults( ok, ... )
++	if not ok then
++		error( ( ... ), 0 )
++	end
++	return ...
++end
++
+ function handler(obj, method)
+ 	return function(...)
+-		return method(obj, ...)
++		return ff7fsHandlerResults( xpcall( method, ff7fsTraceback, obj, ... ) )
+ 	end
+ end
+ 
