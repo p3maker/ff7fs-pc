@@ -140,13 +140,22 @@ $splash.TopMost = $true
 $splashImage = Join-Path $buildDir "launcher\splash.png"
 $picture = $null
 $titleLbl = $null
-# Project credit: small white monospace text, centered, a little above the progress bar.
+# Splash overlay: project credit (white, top-right corner) and the current activity (green, smaller,
+# centered just above the progress bar) so the user can see what is being downloaded or loaded.
 $script:creditFont = New-Object Drawing.Font("Consolas", 9)
+$script:activityFont = New-Object Drawing.Font("Consolas", 8)
+$script:activityColor = [Drawing.Color]::FromArgb(46, 236, 170)
+$script:activityText = ""
 $script:creditPaint = {
     param($sender, $e)
-    $flags = [Windows.Forms.TextFormatFlags]::HorizontalCenter -bor [Windows.Forms.TextFormatFlags]::Bottom -bor [Windows.Forms.TextFormatFlags]::SingleLine
-    $rect = New-Object Drawing.Rectangle(0, 0, $sender.ClientSize.Width, ($sender.ClientSize.Height - 14))
-    [Windows.Forms.TextRenderer]::DrawText($e.Graphics, "by p3maker", $script:creditFont, $rect, [Drawing.Color]::White, $flags)
+    $w = $sender.ClientSize.Width; $h = $sender.ClientSize.Height
+    $tf = [Windows.Forms.TextFormatFlags]
+    $creditRect = New-Object Drawing.Rectangle(0, 8, ($w - 12), 20)
+    [Windows.Forms.TextRenderer]::DrawText($e.Graphics, "by p3maker", $script:creditFont, $creditRect, [Drawing.Color]::White, ($tf::Right -bor $tf::Top -bor $tf::SingleLine))
+    if ($script:activityText -ne "") {
+        $actRect = New-Object Drawing.Rectangle(24, 0, ($w - 48), ($h - 8))
+        [Windows.Forms.TextRenderer]::DrawText($e.Graphics, $script:activityText, $script:activityFont, $actRect, $script:activityColor, ($tf::HorizontalCenter -bor $tf::Bottom -bor $tf::SingleLine -bor $tf::EndEllipsis))
+    }
 }
 function Show-SplashImage {
     if (-not (Test-Path $splashImage)) { return }
@@ -227,9 +236,19 @@ function Set-LaunchProgress([double]$phasePct) {
     }
 }
 
+function Set-Activity([string]$text) {
+    if ($null -eq $text) { return }
+    $t = $text.Trim()
+    if ($t -eq "" -or $t -eq $script:activityText) { return }
+    $script:activityText = $t
+    if ($script:picture -ne $null) { $script:picture.Invalidate() }
+    if ($script:titleLbl -ne $null) { $script:titleLbl.Invalidate() }
+    [Windows.Forms.Application]::DoEvents()
+}
+
 function Set-Status([string]$text) {
     Write-Host $text
-    [Windows.Forms.Application]::DoEvents()
+    Set-Activity $text
 }
 
 function Wait-Splash([double]$seconds) {
@@ -287,7 +306,7 @@ if (-not $hasDlc) {
 $pipExe = Join-Path $runtimeDir "python\Scripts\pip.exe"
 if (-not (Test-Path $python) -or -not (Test-Path $pipExe)) {
     Write-Host "First run: bootstrapping portable Python 3.12..."
-    Set-Status "Preparing game files..."
+    Set-Status "Downloading portable Python 3.12..."
     $pyDir = Join-Path $runtimeDir "python"
     $pyStage = Join-Path $env:TEMP ("ff7fs_py_" + $PID)
     $pyZip = Join-Path $env:TEMP ("ff7fs_python_embed_" + $PID + ".zip")
@@ -315,7 +334,7 @@ if (-not (Test-Path $python) -or -not (Test-Path $pipExe)) {
         }
         if (-not (Test-Path $pipExe)) {
             Write-Host "First run: installing pip into portable Python..."
-            Set-Status "Preparing game files..."
+            Set-Status "Installing pip into portable Python..."
             $getPip = Join-Path $env:TEMP ("ff7fs_get_pip_" + $PID + ".py")
             Invoke-WebRequest -Uri "https://bootstrap.pypa.io/get-pip.py" -OutFile $getPip -UseBasicParsing
             & $python $getPip --no-warn-script-location | Out-Null
@@ -329,7 +348,7 @@ if (-not (Test-Path $python) -or -not (Test-Path $pipExe)) {
 }
 
 # Run idempotent bootstrapper (fast <1s when already built, automatic full setup on first run)
-Set-Status "Starting..."
+Set-Status "Checking tools and game build..."
 $setupLog = Join-Path $logDir "setup.log"
 $setupProc = Start-Process -FilePath $python -ArgumentList @("-u", "`"$(Join-Path $root 'bootstrap\setup.py')`"") `
     -WorkingDirectory $root -WindowStyle Hidden -PassThru `
@@ -369,6 +388,8 @@ while (-not $setupProc.HasExited) {
                 if ($script:isFirstRun) { Set-Progress ($dlBase + ($dlSpan * $pVal / 100.0)) }
             }
         }
+        $lastLine = @($recent | Where-Object { "$_".Trim() -ne "" }) | Select-Object -Last 1
+        if ($lastLine) { Set-Activity ("$lastLine" -replace '^\s*\[[\w ]+\]\s*', '') }
     }
     Wait-Splash 0.4
 }
@@ -491,7 +512,7 @@ function Build-PatchedEngineIni([string]$BasePath, [string]$OutPath, $Cfg) {
             $eq = $ln.IndexOf('=')
             if ($eq -gt 0) {
                 $k = $ln.Substring(0, $eq).Trim()
-                if ($overrides.ContainsKey($k)) {
+                if ($overrides.Contains($k)) {
                     $out.Add("$k=$($overrides[$k])"); $written[$k] = $true; continue
                 }
             }
@@ -528,6 +549,7 @@ function Start-LayaIfNeeded {
     $layaScript = Join-Path $serverDir "laya_brain.py"
     if (-not (Test-Path $layaScript)) { return }
     Write-Host "Starting Laya tactical brain on port $layaPort (mode=$layaMode)..."
+    Set-Activity "Starting Laya service..."
     $layaArgs = @("-u", "`"$layaScript`"", "--host", "127.0.0.1", "--port", "$layaPort")
     if ($layaMode -eq "heuristic") { $layaArgs += @("--model", "`"`"") }
     $script:started += Start-Process -FilePath $python -ArgumentList $layaArgs `
@@ -536,13 +558,13 @@ function Start-LayaIfNeeded {
 }
 
 if (-not (Get-NetUDPEndpoint -LocalPort $dnsPort -ErrorAction SilentlyContinue)) {
-    Set-Status "Starting..."
+    Set-Status "Starting local DNS..."
     $started += Start-Process -FilePath $python -ArgumentList @("-u", "`"$serverDir\ff7fs_dns.py`"", "$dnsPort") `
         -WorkingDirectory $serverDir -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $logDir "dns_out.log") -RedirectStandardError (Join-Path $logDir "dns_err.log")
 }
 if (-not (Get-NetTCPConnection -LocalPort $httpsPort -State Listen -ErrorAction SilentlyContinue)) {
-    Set-Status "Starting..."
+    Set-Status "Starting local server..."
     $started += Start-Process -FilePath $python -ArgumentList @("-u", "`"$serverDir\ff7fs_server.py`"", "--host", "0.0.0.0", "--http-port", "$httpPort", "--https-port", "$httpsPort") `
         -WorkingDirectory $serverDir -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $logDir "server_out.log") -RedirectStandardError (Join-Path $logDir "server_err.log")
@@ -557,7 +579,7 @@ $emuProc = $null
 if ($devices -notmatch $serial) {
     Remove-Item -Path (Join-Path $avdDir "*.lock") -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -Path (Join-Path $avdDir "snapshots\default_boot") -Recurse -Force -ErrorAction SilentlyContinue
-    Set-Status "Starting..."
+    Set-Status "Starting Android emulator..."
     $avdCfgUpdates = @{
         "hw.lcd.width"  = "$lcdW"
         "hw.lcd.height" = "$lcdH"
@@ -605,11 +627,11 @@ if ($devices -notmatch $serial) {
         $devBoot = if ($parts.Length -ge 2) { $parts[1] } else { "" }
         $bootAnim = if ($parts.Length -ge 3) { $parts[2] } else { "" }
         $zygote = if ($parts.Length -ge 4) { $parts[3] } else { "" }
-        if ($booted -eq "1") { Set-LaunchProgress 56 }
-        elseif ($devBoot -eq "1") { Set-LaunchProgress 50 }
-        elseif ($bootAnim -eq "stopped") { Set-LaunchProgress 46 }
-        elseif ($bootAnim -eq "running") { Set-LaunchProgress 38 }
-        elseif ($zygote -eq "running") { Set-LaunchProgress 30 }
+        if ($booted -eq "1") { Set-LaunchProgress 56; Set-Activity "Android booted" }
+        elseif ($devBoot -eq "1") { Set-LaunchProgress 50; Set-Activity "Android: finishing boot..." }
+        elseif ($bootAnim -eq "stopped") { Set-LaunchProgress 46; Set-Activity "Android: starting services..." }
+        elseif ($bootAnim -eq "running") { Set-LaunchProgress 38; Set-Activity "Android: booting system..." }
+        elseif ($zygote -eq "running") { Set-LaunchProgress 30; Set-Activity "Android: starting runtime..." }
     } while ($booted -ne "1")
     Set-LaunchProgress 56
     Wait-Splash 1
@@ -619,7 +641,7 @@ if ($devices -notmatch $serial) {
 }
 
 # --- [3/5] Inject local Root CA & iptables NAT redirection --------------------------------
-Set-Status "Loading..."
+Set-Status "Installing local certificate and network rules..."
 Set-LaunchProgress 62
 & $adb -s $serial root | Out-Null
 do { Wait-Splash 1 } while ("$(& $adb -s $serial get-state 2>$null)".Trim() -ne "device")
@@ -633,7 +655,9 @@ foreach ($ca in $caFiles) {
     $caNames += $ca.Name
 }
 $copyCmds = ($caNames | ForEach-Object { "cp /data/local/tmp/$_ `"`$dir`"/$_" }) -join "`n    "
-& $adb -s $serial shell @"
+# Shell scripts for the Android side must use LF only: this file is checked out with CRLF (.gitattributes),
+# and a trailing CR breaks every command (e.g. "iptables: Garbage after port value").
+$caScript = @"
 inject_cacerts() {
     dir="`$1"
     bak="`$2"
@@ -652,19 +676,21 @@ inject_cacerts() {
 inject_cacerts /system/etc/security/cacerts /data/local/tmp/cacerts_backup
 inject_cacerts /apex/com.android.conscrypt/cacerts /data/local/tmp/apex_cacerts_backup
 "@
+& $adb -s $serial shell ($caScript -replace "`r", "")
 
-& $adb -s $serial shell @"
+$natScript = @"
 iptables -t nat -F OUTPUT
 iptables -t nat -A OUTPUT -p udp --dport 53 -j DNAT --to-destination 10.0.2.2:$dnsPort
 iptables -t nat -A OUTPUT -d 10.0.2.2 -p tcp --dport 443 -j DNAT --to-destination 10.0.2.2:$httpsPort
 iptables -t nat -A OUTPUT -d 10.0.2.2 -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:$httpPort
 iptables -t nat -A OUTPUT -d 10.0.2.2 -p tcp --dport 8080 -j DNAT --to-destination 10.0.2.2:$httpPort
 "@
+& $adb -s $serial shell ($natScript -replace "`r", "")
 & $adb -s $serial shell "svc power stayon true; settings put secure immersive_mode_confirmations confirmed; settings put global policy_control immersive.full=*; settings put secure show_ime_with_hard_keyboard 0; settings put secure stylus_handwriting_enabled 0; settings put secure stylus_handwriting_default_value 0; settings put global stylus_handwriting_enabled 0; settings put secure spell_checker_enabled 0; pm disable-user --user 0 com.google.android.inputmethod.latin 2>/dev/null || true; pm disable-user --user 0 com.android.inputmethod.latin 2>/dev/null || true; cmd media_session volume --stream 3 --set $volStep 2>/dev/null || true; settings put system volume_music_speaker $volStep; settings put system volume_music_headset $volStep" | Out-Null
 
 Set-LaunchProgress 70
 # --- [4/5] Sync built mods (*.pak + Engine.ini) -------------------------------------------
-Set-Status "Loading..."
+Set-Status "Copying mod paks..."
 $modsDir = Join-Path $buildDir "mods"
 $paks = "$pkgDir/files/UE4Game/Game/Game/Saved/Paks"
 $config = "$pkgDir/files/UE4Game/Game/Game/Saved/Config/Android"
@@ -676,6 +702,7 @@ $config = "$pkgDir/files/UE4Game/Game/Game/Saved/Config/Android"
 $pakList = @(Get-ChildItem $modsDir -Filter "*.pak" -ErrorAction SilentlyContinue)
 $pakIdx = 0
 foreach ($pak in $pakList) {
+    Set-Activity "Copying mod paks ($($pakIdx + 1)/$($pakList.Count)): $($pak.Name)"
     & $adb -s $serial push $pak.FullName "$paks/$($pak.Name)" | Out-Null
     $pakIdx++
     if ($pakList.Count -gt 0) {
@@ -684,6 +711,7 @@ foreach ($pak in $pakList) {
 }
 $engineIni = Join-Path $modsDir "Engine.ini"
 if (Test-Path $engineIni) {
+    Set-Activity "Applying settings.ini (Engine.ini, game settings)..."
     $tmpEngineIni = Join-Path $env:TEMP ("ff7fs_engine_" + $PID + ".ini")
     Build-PatchedEngineIni $engineIni $tmpEngineIni $userCfg
     & $adb -s $serial push $tmpEngineIni "$config/Engine.ini" | Out-Null
@@ -701,7 +729,7 @@ if (Test-Path $settingsIniPath) {
 $pmPath = "$(& $adb -s $serial shell "pm path $pkg" 2>$null)".Trim()
 if ($pmPath -eq "") {
     Write-Host "Game package missing on AVD; reinstalling offline split APKs..."
-    Set-Status "Preparing game files..."
+    Set-Status "Installing the game in the emulator..."
     $apkDir = Join-Path $buildDir "apks"
     $apkSplits = @(
         (Join-Path $apkDir "$pkg.apk"),

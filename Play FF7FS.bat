@@ -1,5 +1,5 @@
 @echo off
-rem 1-click entry point for FF7: The First Soldier (Clean-Room PC Preservation Emulator)
+rem 1-click entry point for FF7: The First Soldier (PC preservation)
 rem Runs launcher\iniciar.ps1 hidden (splash screen shows progress, zero lingering terminal).
 if exist "%~dp0build\Play FF7FS.exe" (
     start "" "%~dp0build\Play FF7FS.exe"
