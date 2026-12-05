@@ -15,7 +15,7 @@ zip (stored, without compression, is fastest). See [game/README.md](../game/READ
 If a NoxPlayer backup cannot be converted:
 - *"not the 64-bit (arm64-v8a) build"*: the backup comes from a 32-bit Nox instance (Android 5/7). Use a
   backup of a 64-bit instance (Android 9).
-- *"compressed"*: open the `.npbk` with 7-Zip and extract the `*-disk2.vmdk` file into `game/`.
+- *"compressed"*: open the `.npbk` with 7-Zip, extract the `*-disk2.vmdk` file and put it in `game/` in place of the backup.
 - *"DLC was never downloaded"*: the game in that backup never downloaded the 35 DLC paks.
 
 ## 2. The emulator does not start (virtualization)
