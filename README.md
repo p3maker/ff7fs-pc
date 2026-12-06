@@ -1,5 +1,7 @@
 # FF7: The First Soldier — Offline Preservation (PC)
 
+Final Fantasy VII: The First Soldier shut down in January 2023. This is the first fan preservation project brings version 1.0.28 back, offline, with native OpenXR VR and the game's own bots, bosses and events.
+
 > **Language:** English | [Português (Brasil)](README.pt-BR.md)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
@@ -61,7 +63,7 @@ What works:
 - Multiplayer on the local network (LAN), experimental.
 
 Limitations:
-- No online multiplayer over the internet.
+- No online multiplayer over the internet (multiplayer matches on the same server worked, but are still under development)
 - Post-match reward amounts (XP, Gil, Moogle Medals, Season Pass stars) are **estimates**: the original
   formulas ran on the official server and were not preserved. Other reconstructed data is marked as
   inferred in the code (facial color ranges, appearance presets).
