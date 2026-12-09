@@ -25,6 +25,16 @@ The Android 15 `x86_64` emulator needs hardware virtualization:
 2. In Windows, **Turn Windows features on or off** → enable **Windows Hypervisor Platform** and restart.
 3. Start with `launcher\console.bat` to see the launcher output in a console window.
 
+## 2b. First launch fails with `CERTIFICATE_VERIFY_FAILED`
+
+The setup downloads its tools with Python, which only trusts root certificates already installed in Windows.
+When a certificate check fails, it retries automatically, first with the certifi CA bundle and then with
+Windows' own `curl.exe`. Certificate checks are never turned off. If all three fail:
+- Check the date, time and time zone of your PC.
+- An antivirus or firewall that scans HTTPS traffic (often called "HTTPS scanning" or "web shield") can
+  cause this. Pause that feature during the first launch, then turn it back on.
+- Send `userdata\logs\setup.log` and `setup_err.log` when you report the problem.
+
 ## 3. Black screen or graphics glitches
 
 - The emulator renders through the host GPU (Vulkan). Update the GPU driver.
