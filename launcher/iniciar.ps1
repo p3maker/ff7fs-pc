@@ -534,6 +534,22 @@ if ($resCfg -match '^(\d+)x(\d+)$') {
 }
 $avdRamMb = Get-SettingInt $userCfg "emulator" "avd_ram_mb" 8192 2048 32768
 $avdCores = Get-SettingInt $userCfg "emulator" "avd_cores" 0 0 16
+# Emulator GPU flags. "auto" keeps the set tuned on the reference AMD iGPU; the overrides exist so players with
+# other GPUs can test variants without editing this script (see docs/TROUBLESHOOTING.md, black 3D world).
+$defaultGpuFeatures = "GuestAngle,QtRawKeyboardInput,VulkanRobustness,-VulkanAstcLdrEmulation,-VulkanEtc2Emulation,-VulkanAllocateDeviceMemoryOnly,-VulkanShaderFloat16Int8,-VulkanUseDedicatedAhbMemoryType"
+$gpuMode = (Get-SettingStr $userCfg "emulator" "gpu_mode" "host").ToLowerInvariant()
+if ($gpuMode -notin @("host", "swiftshader_indirect")) {
+    Write-Host "settings.ini [Emulator] gpu_mode '$gpuMode' is not supported; using host."
+    $gpuMode = "host"
+}
+$gpuFeatures = Get-SettingStr $userCfg "emulator" "gpu_features" "auto"
+if ($gpuFeatures -eq "auto") {
+    $gpuFeatures = $defaultGpuFeatures
+} elseif ($gpuFeatures -notmatch '^[A-Za-z0-9,\-]+$') {
+    Write-Host "settings.ini [Emulator] gpu_features '$gpuFeatures' is invalid; using auto."
+    $gpuFeatures = $defaultGpuFeatures
+}
+Write-Host "Emulator GPU: mode=$gpuMode features=$gpuFeatures"
 $volMaster = Get-SettingInt $userCfg "audio" "volume_master" 100 0 100
 $volStep = [int][math]::Round($volMaster * 15.0 / 100.0)
 $layaMode = (Get-SettingStr $userCfg "laya" "mode" "auto").ToLowerInvariant()
@@ -587,8 +603,8 @@ if ($devices -notmatch $serial) {
     }
     if ($avdCores -gt 0) { $avdCfgUpdates["hw.cpu.ncore"] = "$avdCores" }
     Update-AvdConfig (Join-Path $avdDir "config.ini") $avdCfgUpdates
-    $emuArgs = @("-avd", $avdName, "-port", "$port", "-memory", "$avdRamMb", "-gpu", "host",
-                 "-feature", "GuestAngle,QtRawKeyboardInput,VulkanRobustness,-VulkanAstcLdrEmulation,-VulkanEtc2Emulation,-VulkanAllocateDeviceMemoryOnly,-VulkanShaderFloat16Int8,-VulkanUseDedicatedAhbMemoryType",
+    $emuArgs = @("-avd", $avdName, "-port", "$port", "-memory", "$avdRamMb", "-gpu", $gpuMode,
+                 "-feature", $gpuFeatures,
                  "-no-snapshot-load", "-no-snapshot-save", "-no-metrics", "-no-boot-anim")
     if ($avdCores -gt 0) { $emuArgs += @("-cores", "$avdCores") }
     $emuProc = Start-Process -FilePath $emu -PassThru -NoNewWindow `

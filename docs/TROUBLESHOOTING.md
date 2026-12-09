@@ -41,6 +41,26 @@ Windows' own `curl.exe`. Certificate checks are never turned off. If all three f
 - Try `graphics_preset = low` and a lower `render_scale` in `settings.ini`.
 - Check `userdata\logs\emulator_out.log` and `emulator_err.log`.
 
+### Black 3D world (menus, sound and cutscenes work)
+
+This has been reported on NVIDIA graphics cards and is under investigation. The emulator's graphics flags were tuned on
+an AMD integrated GPU. To try other flags, edit the `[Emulator]` section of `settings.ini`, close the game completely,
+and start it again with `Play FF7FS.bat`. Test one change at a time:
+
+| Test | `gpu_mode` | `gpu_features` |
+|---|---|---|
+| Default | `host` | `auto` |
+| A: emulator defaults | `host` | `GuestAngle,QtRawKeyboardInput` |
+| B: software rendering (very slow, for comparison only) | `swiftshader_indirect` | `auto` |
+
+Set both back to `host` and `auto` afterwards. When you report the result, include `userdata\logs\emulator_out.log`
+and your GPU model. If the 3D world is still black, also take a log while the black screen is showing (in PowerShell,
+from the repository folder):
+
+```powershell
+.\runtime\sdk\platform-tools\adb.exe -s emulator-5558 logcat -d > logcat.txt
+```
+
 ## 4. The game stays on "Network unstable" or times out
 
 - `userdata\logs\server_out.log` should show the server listening on `18080` and `18443`, and
