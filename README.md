@@ -21,6 +21,12 @@ lobby, shop, match results).
 > - You need your own backup of version **1.0.28** (see [Quick start](#quick-start)).
 > - Non-commercial preservation project, licensed under [GPL-3.0](LICENSE).
 
+> [!WARNING]
+> **Known issue: NVIDIA graphics cards.** On NVIDIA GPUs the 3D world renders black (menus, sound and cutscenes
+> work). The cause is under investigation. Workaround for now: in `settings.ini`, set
+> `gpu_mode = swiftshader_indirect`. The 3D shows up, but it's slow. Details and how to help:
+> [Troubleshooting](docs/TROUBLESHOOTING.md#black-3d-world-menus-sound-and-cutscenes-work).
+
 <p align="center">
   <img src="docs/images/screenshot-01.jpg" width="49%" alt="Squad in the helicopter before the drop">
   <img src="docs/images/screenshot-02.jpg" width="49%" alt="Battle Royale match in Midgar">
@@ -92,7 +98,7 @@ sensitivity and the emulator's RAM and CPU cores. Each option is documented in t
 | **OS** | Windows 10 64-bit (2004 or later) | Windows 11 64-bit |
 | **CPU** | 4 cores with virtualization (VT-x / AMD-V) and Windows Hypervisor Platform | 6+ cores |
 | **RAM** | 12 GB (8 GB go to the emulator by default) | 16 GB or more |
-| **GPU** | Vulkan 1.1 | Dedicated GPU |
+| **GPU** | Vulkan 1.1 | AMD (tested); NVIDIA: see the known issue above |
 | **Disk** | ~20 GB free (`game/`, `runtime/`, `build/`, emulator) | SSD |
 
 ---

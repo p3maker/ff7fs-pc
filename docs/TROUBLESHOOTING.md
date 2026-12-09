@@ -43,19 +43,30 @@ Windows' own `curl.exe`. Certificate checks are never turned off. If all three f
 
 ### Black 3D world (menus, sound and cutscenes work)
 
-This has been reported on NVIDIA graphics cards and is under investigation. The emulator's graphics flags were tuned on
-an AMD integrated GPU. To try other flags, edit the `[Emulator]` section of `settings.ini`, close the game completely,
-and start it again with `Play FF7FS.bat`. Test one change at a time:
+This happens on **NVIDIA** graphics cards (confirmed on RTX 3060 Ti with drivers 621.x). AMD GPUs work.
 
-| Test | `gpu_mode` | `gpu_features` |
-|---|---|---|
-| Default | `host` | `auto` |
-| A: emulator defaults | `host` | `GuestAngle,QtRawKeyboardInput` |
-| B: software rendering (very slow, for comparison only) | `swiftshader_indirect` | `auto` |
+**Workaround:** in the `[Emulator]` section of `settings.ini`, set `gpu_mode = swiftshader_indirect`, close the game
+completely and start it again with `Play FF7FS.bat`. The emulator then renders on the CPU: the 3D world shows up, but
+it is slow. Lowering `render_scale` in `[Display]` helps. Set `gpu_mode = host` again once a fix is released.
 
-Set both back to `host` and `auto` afterwards. When you report the result, include `userdata\logs\emulator_out.log`
-and your GPU model. If the 3D world is still black, also take a log while the black screen is showing (in PowerShell,
-from the repository folder):
+**What is known so far.** The game renders with OpenGL ES 3.1 (it ships no Vulkan or ES 3.0 shaders), which ANGLE
+translates to Vulkan inside the emulator; gfxstream then passes it to the host's Vulkan driver.
+
+| Test | `gpu_mode` | `gpu_features` | Result on NVIDIA |
+|---|---|---|---|
+| Default | `host` | `auto` | black |
+| Emulator defaults | `host` | `GuestAngle,QtRawKeyboardInput` | black |
+| Software Vulkan (lavapipe) | `swiftshader_indirect` | `auto` | **3D renders** (slow) |
+| Emulator GLES translator | `host` | `-GuestAngle,GLESDynamicVersion,QtRawKeyboardInput` | game refuses to start (only ES 3.0) |
+| gfxstream submission | `host` | `GuestAngle,QtRawKeyboardInput,-VulkanQueueSubmitWithCommands,-VulkanVirtualQueue` | black |
+| gfxstream descriptors | `host` | `GuestAngle,QtRawKeyboardInput,VulkanBatchedDescriptorSetUpdate` | black |
+| Emulator 37.3.10 (stable) instead of 37.4.2 | `host` | `auto` | black |
+
+So the problem sits between gfxstream and NVIDIA's Vulkan driver. If you have an NVIDIA card and experience with
+gfxstream, ANGLE or Vulkan debugging (validation layers, RenderDoc), help is very welcome: open an issue on GitHub.
+
+When you report a result, include `userdata\logs\emulator_out.log`, `launcher.log` and your GPU model and driver
+version. A log taken while the black screen is showing also helps (in PowerShell, from the repository folder):
 
 ```powershell
 .\runtime\sdk\platform-tools\adb.exe -s emulator-5558 logcat -d > logcat.txt

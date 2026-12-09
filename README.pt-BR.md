@@ -20,6 +20,12 @@ loja, resultado das partidas).
 > - É preciso ter o seu próprio backup da versão **1.0.28** (ver [Início rápido](#início-rápido)).
 > - Projeto de preservação sem fins comerciais, sob a licença [GPL-3.0](LICENSE).
 
+> [!WARNING]
+> **Problema conhecido: placas de vídeo NVIDIA.** Em GPUs NVIDIA, o mundo 3D fica preto (menus, som e vídeos
+> funcionam). A causa está em investigação. Solução provisória: no `settings.ini`, defina
+> `gpu_mode = swiftshader_indirect`. O 3D aparece, mas fica lento. Detalhes e como ajudar:
+> [Troubleshooting](docs/TROUBLESHOOTING.md#black-3d-world-menus-sound-and-cutscenes-work) (em inglês).
+
 <p align="center">
   <img src="docs/images/screenshot-01.jpg" width="49%" alt="Esquadrão no helicóptero antes do salto">
   <img src="docs/images/screenshot-02.jpg" width="49%" alt="Partida de Battle Royale em Midgar">
@@ -93,7 +99,7 @@ próprio arquivo.
 | **Sistema** | Windows 10 64 bits (2004 ou mais novo) | Windows 11 64 bits |
 | **CPU** | 4 núcleos com virtualização (VT-x / AMD-V) e Windows Hypervisor Platform | 6 núcleos ou mais |
 | **RAM** | 12 GB (8 GB vão para o emulador por padrão) | 16 GB ou mais |
-| **GPU** | Vulkan 1.1 | GPU dedicada |
+| **GPU** | Vulkan 1.1 | AMD (testada); NVIDIA: ver o problema conhecido acima |
 | **Disco** | ~20 GB livres (`game/`, `runtime/`, `build/`, emulador) | SSD |
 
 ---
