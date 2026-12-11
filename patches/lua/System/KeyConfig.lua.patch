@@ -1,6 +1,6 @@
 --- a/System/KeyConfig.lua
 +++ b/System/KeyConfig.lua
-@@ -13,6 +13,35 @@
+@@ -13,6 +13,38 @@
  	function MyClass.loadAndSetBattleKeyConfig( worldContext, playerController )
  
  		StKeyConfigLibrary.LoadAndSetBattleKeyConfig( worldContext, playerController )
@@ -31,6 +31,9 @@
 +			-- AddActionMapping (libUE4.so 0x6363af4), so repeating it is harmless.
 +			MyClass.UpdateActionMappingFromActionMapping( "OrnamentAction", "None", "None", playerController, UEDataStore.getWorldContext(), false )
 +			StKeyConfigLibrary.UpdateActionMappingByKeyName( "MultiActionExecute", "F", "None", "F", "None", playerController, UEDataStore.getWorldContext() )
++			-- [FF7FS local preservation] LeftBracket ([) = Aim (HOLD_AIM), RightBracket (]) = Fire (ATTACK)
++			StKeyConfigLibrary.UpdateActionMappingByKeyName( Define.InputActionType.HOLD_AIM, "LeftBracket", "None", "LeftBracket", "None", playerController, UEDataStore.getWorldContext() )
++			StKeyConfigLibrary.UpdateActionMappingByKeyName( Define.InputActionType.ATTACK, "RightBracket", "None", "RightBracket", "None", playerController, UEDataStore.getWorldContext() )
 +		end )
 +		ff7fsLog( "keyboard bindings (" .. tostring( reason ) .. "): " .. ( ok and "ok" or tostring( err ) ) )
  	end
