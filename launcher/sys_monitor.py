@@ -487,7 +487,7 @@ def diagnose_cause(
         verdict = "EMULATOR_NATIVE_CRASH"
     else:
         verdict = "NORMAL_EXIT"
-        reasons.append("Saida normal sem sinais de falta de RAM, VRAM, TDR ou crash.")
+        reasons.append("Normal exit: no signs of low RAM, low VRAM, GPU driver reset (TDR) or crash.")
 
     return verdict, reasons
 
@@ -596,7 +596,7 @@ def main() -> int:
             # Format compact telemetry line
             parts = [
                 f"[{now_s}]",
-                f"HOST_RAM={hm.get('ram_avail_mb', '?')}/{hm.get('ram_total_mb', '?')}MB_free({hm.get('ram_load_pct', '?')}%)",
+                f"HOST_RAM={hm.get('ram_avail_mb', '?')}/{hm.get('ram_total_mb', '?')}MB_free(load={hm.get('ram_load_pct', '?')}%)",
                 f"COMMIT_FREE={hm.get('commit_avail_mb', '?')}MB",
             ]
             if gm:
