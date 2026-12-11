@@ -28,6 +28,8 @@
       {
         "id": "emulator",
         "xml": "repo_xml",
+        "version": "37.4.2 (build 16982698)",
+        "url": "https://dl.google.com/android/repository/emulator-windows_x64-16982698.zip",
         "dest": "emulator",
         "marker": "emulator.exe"
       },
