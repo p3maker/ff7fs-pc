@@ -59,7 +59,7 @@ O que funciona:
 - Partidas de Battle Royale contra os bots nativos do jogo em Midgar Slums (S4) e Midgar Upper Plate (S4).
   Chefes e eventos rodam pelos sistemas do próprio jogo e pelas tabelas oficiais da 1.0.28.
 - Telas de resultado pós-partida, recordes e progressão, salvos em `userdata/`.
-- Teclado, mouse e controle.
+- Teclado e mouse. O controle (gamepad) ainda não funciona no PC (ver [Controles](docs/CONTROLS.md#gamepad)).
 - Multiplayer na rede local (LAN), experimental.
 
 Limitações:

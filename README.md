@@ -59,7 +59,7 @@ What works:
 - Battle Royale matches against the game's native bots on Midgar Slums (S4) and Midgar Upper Plate (S4).
   Bosses and events run on the game's own systems and official 1.0.28 tables.
 - Post-match result screens, records and progression, saved in `userdata/`.
-- Keyboard, mouse and gamepad.
+- Keyboard and mouse. Gamepads are not working on PC yet (see [Controls](docs/CONTROLS.md#gamepad)).
 - Multiplayer on the local network (LAN), experimental.
 
 Limitations:
