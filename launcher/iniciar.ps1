@@ -719,7 +719,41 @@ $pakList = @(Get-ChildItem $modsDir -Filter "*.pak" -ErrorAction SilentlyContinu
 $pakIdx = 0
 foreach ($pak in $pakList) {
     Set-Activity "Copying mod paks ($($pakIdx + 1)/$($pakList.Count)): $($pak.Name)"
-    & $adb -s $serial push $pak.FullName "$paks/$($pak.Name)" | Out-Null
+    if ($pak.Name -eq "pakchunk9812_Costa-Android_ASTC_P.pak") {
+        # [FF7FS local preservation] ANGLE on the API 35 AVD can put Costa's static
+        # mesh buffers on a 256 MiB host-visible device heap. Let it use host memory
+        # instead of exhausting that heap during RHI uploads. Keep other overrides.
+        $angleProperty = "debug.angle.feature_overrides_disabled"
+        $angleFlag = "preferDeviceLocalMemoryHostVisible"
+        $disabled = [string](& $adb -s $serial shell getprop $angleProperty)
+        if ($LASTEXITCODE -ne 0) { Fail "Cannot read the emulator ANGLE settings." }
+        $disabled = $disabled.Trim()
+        if (($disabled -split ':') -cnotcontains $angleFlag) {
+            if ($disabled -notmatch '^[A-Za-z0-9_:*.-]*$') { Fail "Unexpected ANGLE feature list." }
+            $disabled = if ($disabled) { "$disabled`:$angleFlag" } else { $angleFlag }
+            & $adb -s $serial shell "setprop $angleProperty '$disabled'"
+            if ($LASTEXITCODE -ne 0) { Fail "Cannot configure ANGLE for Costa." }
+        }
+        $active = [string](& $adb -s $serial shell getprop $angleProperty)
+        if ($active.Trim() -cne $disabled) { Fail "Costa ANGLE buffer configuration was not applied." }
+        Write-Host "Costa: ANGLE device-local buffer preference disabled."
+        # [FF7FS local preservation] Skip the large optional scenery transfer on repeat starts.
+        # Never expose a partially uploaded file to UE, even if the AVD runs out of space.
+        $remote = "$paks/$($pak.Name)"
+        $expected = (Get-FileHash -LiteralPath $pak.FullName -Algorithm SHA256).Hash
+        if (-not $expected) { Fail "Cannot read the local Costa scenery pak." }
+        $actual = [string](& $adb -s $serial shell "sha256sum '$remote' 2>/dev/null")
+        if (($actual -split '\s+')[0] -ne $expected) {
+            & $adb -s $serial push $pak.FullName "$remote.part" | Out-Null
+            if ($LASTEXITCODE -ne 0) { Fail "Costa upload failed. Check the free space on Android /data." }
+            $actual = [string](& $adb -s $serial shell "sha256sum '$remote.part'")
+            if (($actual -split '\s+')[0] -ne $expected) { Fail "Costa upload verification failed." }
+            & $adb -s $serial shell "mv '$remote.part' '$remote'" | Out-Null
+            if ($LASTEXITCODE -ne 0) { Fail "Cannot activate the verified Costa scenery pak." }
+        }
+    } else {
+        & $adb -s $serial push $pak.FullName "$paks/$($pak.Name)" | Out-Null
+    }
     $pakIdx++
     if ($pakList.Count -gt 0) {
         Set-LaunchProgress (70.0 + (12.0 * $pakIdx / $pakList.Count))

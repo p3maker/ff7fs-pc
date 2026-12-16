@@ -44,10 +44,23 @@
  		if not CommonUtility.isShippingBuild() then
  
  			self._lobbyView:setVisible( true, true, "outGameDebugButton" )
-@@ -191,6 +221,10 @@
+@@ -191,6 +221,23 @@
  	function MyClass:openLevel()
  
  		local worldContext = UEDataStore.getWorldContext()
++		-- [FF7FS local preservation] Carry an explicit Costa choice across world/Lua teardown.
++		-- Overwrite on every lobby travel, including ordinary Training and reconnects.
++		local okCosta, errCosta = pcall( function()
++			local destination = self._lobbyModel._levelName or ""
++			local training = destination:match( "^/Game/Map/Training/Level/Training%?" ) ~= nil
++			local selected = training and self._lobbyModel._ff7fsCostaSelected == true
++			self._lobbyModel._ff7fsCostaSelected = nil
++			local file = assert( io.open( "/data/user/0/com.square_enix.android_googleplay.ff7fsww/files/ff7fs_costa_entry.txt", "w" ) )
++			assert( file:write( selected and "1" or "0" ) )
++			assert( file:close() )
++			if training then ff7fsLog( "[Costa] Training travel selected=" .. tostring( selected ) ) end
++		end )
++		if not okCosta then ff7fsLog( "[Costa] Travel: " .. tostring( errCosta ) ) end
 +		-- [FF7FS local preservation] Report exact travel destination for multiplayer diagnostics
 +		pcall( function()
 +			ConnectionManager.getInstance():sendDiagLog( "OpenLevel", "level=" .. tostring( self._lobbyModel._levelName ) .. " sid=" .. tostring( self._lobbyModel._playerSessionId ) )
@@ -55,7 +68,7 @@
  		StSystemLibrary.SetCachedUniqueNetId( worldContext, self._lobbyModel._playerSessionId )
  		CommonUtility.openLevel( self._lobbyModel._levelName, true, nil, true, true )
  	end
-@@ -574,12 +608,8 @@
+@@ -574,12 +621,8 @@
  	-----------------------------------------------------
  	function MyClass:onNoticeButton()
  
@@ -70,7 +83,7 @@
  	end
  
  	-----------------------------------------------------
-@@ -1066,6 +1096,8 @@
+@@ -1066,6 +1109,8 @@
  		self._lobbyModel:setPartPlayerInfo( myPlayerId, self._lobbyModel:createPartyInfo( nil, nil, honorItemId, nil, namePlateType ) )
  
  		self:showRoomTemporaryCloseMessage()
@@ -79,7 +92,7 @@
  	end
  
  	-----------------------------------------------------
-@@ -1208,8 +1240,77 @@
+@@ -1208,8 +1253,77 @@
  			return
  		end
  
@@ -157,7 +170,7 @@
  	end
  
  --==============================================================================================
-@@ -1441,6 +1542,9 @@
+@@ -1441,6 +1555,9 @@
  
  			self._userInfoViewList[ slot ]:setUserNameText( param.playerName )
  		end
@@ -167,7 +180,7 @@
  	end
  
  	-----------------------------------------------------
-@@ -1468,6 +1572,8 @@
+@@ -1468,6 +1585,8 @@
  		self._lobbyView:setSeasonRankingInfoPanel( rankIconView:getRoot(), true, rankSoloInfo.rank, rankSoloInfo.point,
  													rankSoloInfo.minRankPoint, rankSoloInfo.maxRankPoint, rankSoloInfo.soldierZeroRanking,
  													rankSoloInfo.soldierZeroBorderRanking )
@@ -176,7 +189,7 @@
  	end
  
  	-----------------------------------------------------
-@@ -1479,6 +1585,8 @@
+@@ -1479,6 +1598,8 @@
  		self._lobbyView:setSeasonRankingInfoPanel( rankIconView:getRoot(), false, rankTeamInfo.rank, rankTeamInfo.point,
  													rankTeamInfo.minRankPoint, rankTeamInfo.maxRankPoint, rankTeamInfo.soldierZeroRanking,
  													rankTeamInfo.soldierZeroBorderRanking )
@@ -185,7 +198,7 @@
  	end
  
  	-----------------------------------------------------
-@@ -1502,11 +1610,15 @@
+@@ -1502,11 +1623,15 @@
  			self._lobbyView:playPictureModeOnAnimation()
  			self._globalMenuView:playOutAnimation()
  			self._globalResourceView:playOutAnimation()

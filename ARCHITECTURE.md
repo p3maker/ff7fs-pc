@@ -101,6 +101,8 @@ Every change inside a game script is marked `-- [FF7FS local preservation]`.
 
 | Pak | Content |
 |---|---|
+| `pakchunk9812_Costa` | Optional, locally built scenery. The launcher verifies its SHA-256 and disables ANGLE's `preferDeviceLocalMemoryHostVisible` for the AVD session to avoid exhausting the 256 MiB heap observed on Radeon. The mode button requires the mounted `/Game/ScenarioMods/Costa/M_Costa` material. Selecting it streams the map during Training and waits for a solid floor. |
+| `pakchunk9814_CostaGameplay` | Optional dynamic navigation for Training, Costa navigation bounds, sky and debug collision materials. The local builder derives the Training override from DLC 7993. The Lua mod reads the authored `System/CostaGameplayData.lua` layout for 12 bots and 56 pickup locations. |
 | `pakchunk9976_luamod` | Patched Lua scripts (2.4) |
 | `pakchunk9977_seasonart` | Season 1–4 header art for the season selector. 1.0.28 ships only the Final Season atlas; Seasons 1–4 are generated (marked as generated in `build_season_art_pak.py`), or taken from older XAPKs placed in `game/optional/` |
 | `pakchunk9978_nativebots` | Bot settings with the official `DT_BotSettingByMapMaster` dive rates (40% Slums / 30% City) |
