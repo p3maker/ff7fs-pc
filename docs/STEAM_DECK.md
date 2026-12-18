@@ -1,7 +1,7 @@
 # Final Fantasy VII: The First Soldier — Steam Deck (SteamOS + Waydroid) Setup Guide
 
 > **Credits & Attribution:**
-> Built on **[p3maker](https://github.com)**'s `ff7fs-pc` offline preservation server, ListenServer patches, AI bot director (`LayaDirector`), dynamic bot navmeshes, and Lua mod pipeline. This is a non-commercial fan preservation project unaffiliated with Square Enix.
+> Built on **[p3maker](https://github.com/p3maker)**'s [`ff7fs-pc`](https://github.com/p3maker/ff7fs-pc) offline preservation server, ListenServer patches, AI bot director (`LayaDirector`), dynamic bot navmeshes, and Lua mod pipeline. This is a non-commercial fan preservation project unaffiliated with Square Enix.
 
 ---
 
@@ -15,8 +15,8 @@ Running *FF7: The First Soldier* (`v1.0.28`) natively in SteamOS Gaming Mode com
    - `laya_brain.py` (Port `18099`) — neural & behavior-tree AI bot controller
 2. **Display & Container (`Gamescope` + `cage` + `Waydroid`):**
    - Launches Waydroid running LineageOS 20.0 (`Android 13`, `waydroid_x86_64`) inside Gamescope via `cage`.
-3. **Android Boot Hook (`/usr/local/bin/ff7fs-waydroid-hook.sh`):**
-   - Redirects `waydroid0` DNS (`53`) and HTTP/HTTPS (`80`, `443`, `8080`) traffic to `192.168.240.1` via `iptables` NAT, enables `route_localnet=1`, disables Private DNS, and bind-mounts the local Root CA (`f6dccb90.0`).
+3. **Android Boot Hook (user-created, e.g. `/usr/local/bin/ff7fs-waydroid-hook.sh`):**
+   - Redirects `waydroid0` DNS (`53`) and HTTP/HTTPS (`80`, `443`, `8080`) traffic to `192.168.240.1` via `iptables` NAT, enables `net.ipv4.conf.waydroid0.route_localnet=1` (scoped to `waydroid0`), disables Private DNS, and bind-mounts the local Root CA (`f6dccb90.0`).
 4. **UE4 Client Mods (`Saved/Paks`):**
    - `pakchunk9976_luamod-Android_ASTC_P.pak` (Patched Lua scripts + L2/R2 trigger bindings)
    - `pakchunk9977_seasonart-Android_ASTC_P.pak` (Season artwork)
@@ -43,12 +43,13 @@ Running *FF7: The First Soldier* (`v1.0.28`) natively in SteamOS Gaming Mode com
 - **Cause:** Android 13 classifies Steam Deck's virtual Xbox 360 controller (`045e:028e` / `28de:11ff`) as an internal keyboard/touch device, `persist.waydroid.fake_touch="*"` steals focus from the gamepad, and UE4 expects right-stick axes on `Z`/`RZ` rather than Xbox `ABS_RX`/`ABS_RY` (`0x03`/`0x04`).
 - **Fix:**
   1. Set `persist.waydroid.fake_touch = ` (empty) in `waydroid.cfg`.
-  2. Create `/var/lib/waydroid/overlay/system/usr/idc/Vendor_045e_Product_028e.idc` and `Vendor_28de_Product_11ff.idc`:
+  2. Copy the ready-made `.idc` and `.kl` overlay files from `contrib/steamdeck/waydroid-overlay/usr/` into `/var/lib/waydroid/overlay/system/usr/` (covers `045e:028e`, `28de:11ff`, and `28de:11fe`). The `.idc` files mark the virtual gamepad as an external non-keyboard device:
      ```ini
      device.internal = 0
      keyboard.builtIn = 0
+     cursor.mode = navigation
      ```
-  3. Map `axis 0x03 Z` and `axis 0x04 RZ` in matching `.kl` keylayout files under `/var/lib/waydroid/overlay/system/usr/keylayout/`.
+  3. The matching `.kl` files under `contrib/steamdeck/waydroid-overlay/usr/keylayout/` map the right stick (`axis 0x03 Z`, `axis 0x04 RZ`) and triggers (`axis 0x02 BRAKE`, `axis 0x05 GAS`) into `/var/lib/waydroid/overlay/system/usr/keylayout/`.
 
 ---
 
@@ -57,11 +58,11 @@ Running *FF7: The First Soldier* (`v1.0.28`) natively in SteamOS Gaming Mode com
 ### Why This Is Needed
 Steam Deck's virtual `xpad` driver sends L2 and R2 as single-ended analog axes (`ABS_Z 0x02` / `ABS_RZ 0x05`), which Android `.kl` files cannot convert into digital `BUTTON_L2` / `BUTTON_R2` presses. Meanwhile, keyboard events sent over `wayland_keyboard` are only recognized in battle if explicitly bound in `System/KeyConfig.lua`.
 
-### Step 1: Patch `System/KeyConfig.lua`
-Inside `ff7fsBindArrowCamera` in `System/KeyConfig.lua` (via `patches/lua/System/KeyConfig.lua.patch`), map `LeftBracket` (`[`) to **Aim** (`Define.InputActionType.HOLD_AIM`) and `RightBracket` (`]`) to **Fire** (`Define.InputActionType.ATTACK`):
+### Step 1: `System/KeyConfig.lua` (included in `patches/lua/System/KeyConfig.lua.patch`)
+Inside `ff7fsBindArrowCamera` in `System/KeyConfig.lua`, `LeftBracket` (`[`) is mapped to **Aim** (`Define.InputActionType.HOLD_AIM`) and `RightBracket` (`]`) to **Fire** (`Define.InputActionType.ATTACK`), alongside all existing PC keyboard/mouse and gamepad bindings:
 
 ```lua
--- [Steam Deck L2/R2] LeftBracket ([) = Aim (HOLD_AIM), RightBracket (]) = Fire (ATTACK)
+-- [FF7FS local preservation] LeftBracket ([) = Aim (HOLD_AIM), RightBracket (]) = Fire (ATTACK)
 StKeyConfigLibrary.UpdateActionMappingByKeyName( Define.InputActionType.HOLD_AIM, "LeftBracket", "None", "LeftBracket", "None", playerController, UEDataStore.getWorldContext() )
 StKeyConfigLibrary.UpdateActionMappingByKeyName( Define.InputActionType.ATTACK, "RightBracket", "None", "RightBracket", "None", playerController, UEDataStore.getWorldContext() )
 ```
@@ -79,6 +80,10 @@ Open **Steam Controller Settings** for FF7FS:
 To provide rock-solid 33.33 ms frame pacing for **30 FPS -> 60 FPS** 2x frame generation (Mako / Lossless Scaling) while running the local Python server and AI bots on the Steam Deck APU:
 
 ### `Engine.ini` (`[ConsoleVariables]`)
+
+> [!IMPORTANT]
+> Merge **only** the `[ConsoleVariables]` values below into `patches/config/Engine.ini` — keep the `[/Script/NavigationSystem.*]` and `[/Script/Stand.StRecastNavMesh*]` sections at the bottom of `patches/config/Engine.ini` intact, or dynamic bot navmeshes will revert to the heavy default tile settings. `OpenGL.UseMapBuffer=0` is Steam Deck / Waydroid-specific (do not enable it on NVIDIA Windows PCs).
+
 ```ini
 [/Script/Engine.GarbageCollectionSettings]
 gc.MaxObjectsInGame=2097152
